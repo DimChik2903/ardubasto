@@ -6,7 +6,7 @@
 
 | № | Изменение | Раздел |
 |---|---|---|
-| 1 | `dtn`/`dtc`: кадр W-Bus без поля N → `None`; W-Bus < 0x30 — значение из ответа, полученного при флаге команды `webasto = 1` (не подтверждение работы котла); TTL — расчётная политика актуальности | 5, 10 |
+| 1 | `dtn`/`dtc`: ответ W-Bus `D6 01` (на запрос `56 01`) без поля N → `None`; значения только при `dtc_count_valid = 1` и (для < 0x30) `dtc_valid = 1`; W-Bus < 0x30 — значение из ответа, полученного при флаге команды `webasto = 1` (не подтверждение работы котла); TTL — расчётная политика актуальности | 5, 10 |
 
 Сущности, ключи, топики, `unique_id`, payload, формат Discovery и автомат передачи не меняются.
 
@@ -319,7 +319,7 @@
 | `usp` | sensor | Supply voltage | `ardubasto/<id>/state/supply_voltage` | V; АЦП A7 | — | ANALOG |
 | `pwr` | sensor | Heater power | `ardubasto/<id>/state/power` | единица — как в legacy `s/pow`, [Н] для W-Bus (`buf[14]/2`, `/515`) — без `device_class` | — | STATUSBUS: W-Bus ≥ 0x30 (EVO/VEVO) |
 | `flo` | sensor | Flameouts | `ardubasto/<id>/state/flameouts` | счётчик | diagnostic | STATUSBUS: W-Bus ≥ 0x30 (EVO/VEVO) |
-| `dtn`, `dtc` | sensor | DTC count, DTC | `ardubasto/<id>/state/dtc_count`, `…/dtc` | строка ≤255 символов; W-Bus — ровно `dtc_saved_count` (≤5) сохранённых кодов и признак неполноты `;+K`; кадр без поля N (`dtc_count_valid = 0`) → `None` (телеметрия 6.2) | diagnostic | STATUSBUS (все шины; W-Bus < 0x30 — значение только из ответа, полученного при флаге команды `webasto = 1`, и не старше `TTL_DTC` = 45 с (расчётная политика); после STOP, потери связи, загрузки — `None`; телеметрия 5.6) |
+| `dtn`, `dtc` | sensor | DTC count, DTC | `ardubasto/<id>/state/dtc_count`, `…/dtc` | строка ≤255 символов; W-Bus — ровно `dtc_saved_count` (≤5) сохранённых кодов и признак неполноты `;+K`; ответ `D6 01` без поля N (`dtc_count_valid = 0`) → `None`; значения только при всех признаках валидности, иначе `None` (телеметрия 6.2) | diagnostic | STATUSBUS (все шины; W-Bus < 0x30 — значение только из ответа `D6 01` на запрос `56 01`, полученного при флаге команды `webasto = 1`, при `dtc_count_valid = 1` и `dtc_valid = 1`, и не старше `TTL_DTC` = 45 с (расчётная политика); после STOP, потери связи, загрузки — `None`; телеметрия 5.6) |
 | `tex`, `ten`, `tou`, `tca` | sensor | температуры DS18B20 | `ardubasto/<id>/state/t_*` | °C | — | датчик задан в профиле; `tex` обязателен при ANALOG |
 | `eng`, `ign`, `arm`, `alm` | binary_sensor | Engine, Ignition, Alarm armed, Alarm | `ardubasto/<id>/state/engine`, `…/ignition`, `…/alarm_armed`, `…/alarm` | — | — | `Signalka` |
 | `etl` | sensor | Engine time left | `ardubasto/<id>/state/engine_time_left` | min | — | `Signalka` |
@@ -418,7 +418,7 @@
 | HA-19 | `unique_id` сущности не зависит от профиля (одинаковый `key` в P1 и P2) — переключение профиля не создаёт дубликатов | Т | обязательно |
 | HA-20 | Автомат передачи (план 12.5, D-1…D-10): запуск котла между частями, START/STOP во время очереди, `SEND OK`, `CLOSED`, `ERROR`, разрыв TCP и повторное подключение; у модели брокера — только целые MQTT-пакеты | Т/Э | обязательно |
 | HA-21 | Имена: `heat` → «Heater control», `bfa` → «Component activity»; `unique_id` и топики совпадают с ред. 2.1 | Т | обязательно |
-| HA-22 | W-Bus < 0x30 (P2): `dtn`/`dtc` в HA — значение после ответа, полученного при флаге `webasto = 1`; `None` (unknown) сразу после STOP, при потере связи, после кадра без поля N и после истечения TTL (на первом проходе цикла после истечения, в ближайшей пачке; точной отметки 45 000 мс не требуется); retained-значение прошлого сеанса заменено `None` после CONNECT (TW-1…7 плана, TM-19) | Т | обязательно |
+| HA-22 | W-Bus < 0x30 (P2): `dtn`/`dtc` в HA — значение после ответа `D6 01` с полем N, полученного при флаге `webasto = 1`; `None` (unknown) сразу после STOP, при потере связи, после кадра без поля N и после истечения TTL (на первом проходе цикла после истечения, в ближайшей пачке; точной отметки 45 000 мс не требуется); retained-значение прошлого сеанса заменено `None` после CONNECT (TW-1…7 плана, TM-19) | Т | обязательно |
 | HA-23 | Смена профиля, при которой исчезает поле: пустой retained payload в его state-топик; модель брокера не хранит значение | Т | обязательно |
 
 Ни один тест уровня С/Т/Э не подтверждает отображение в HA владельца. Это подтверждается только на устройстве (HA-1, HA-6, HA-14).
